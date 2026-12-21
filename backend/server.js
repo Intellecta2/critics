@@ -6,7 +6,7 @@ const contentRoutes = require('./routes/content.routes');
 
 const app = express();
 app.disable('x-powered-by');
-const origins = ['https://critics-eta.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173',
+const origins = ['https://critics-core.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173',
   ...(process.env.FRONTEND_ORIGIN || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)];
 app.use(cors({ origin: origins, methods: ['GET', 'HEAD'] }));
 app.use((req, res, next) => {

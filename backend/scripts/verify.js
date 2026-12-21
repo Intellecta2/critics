@@ -1,4 +1,4 @@
-// Usage: npm run verify -- https://critics-eta.vercel.app [--media]
+// Usage: npm run verify -- https://critics-core.vercel.app [--media]
 // Public GETs only. No database credentials or writes.
 const assert = require('node:assert/strict');
 const snapshot = require('../../my-app/src/data/catalog.json');

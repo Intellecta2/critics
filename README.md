@@ -1,6 +1,6 @@
 # Critics
 
-[Open Critics](https://critics-eta.vercel.app/) · [Browse full films](https://critics-eta.vercel.app/#watch)
+[Open Critics](https://critics-core.vercel.app/) · [Browse full films](https://critics-core.vercel.app/#watch)
 
 Critics helps you choose a film, see who made it, and watch it where available. The Home page keeps the original Critics meter, cyan navigation, purple profile and poster shelves. Watch opens the playable library. Search covers the wider catalog of movies and series.
 

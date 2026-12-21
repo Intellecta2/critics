@@ -7,7 +7,7 @@ after(() => server.close());
 const request = (path, options) => fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, options);
 
 test('unavailable Atlas fails quickly and preserves the CORS origin', async () => {
-  const origin = 'https://critics-eta.vercel.app';
+  const origin = 'https://critics-core.vercel.app';
   const r = await request('content', { headers: { Origin: origin } });
   assert.equal(r.status, 503);
   assert.equal(r.headers.get('access-control-allow-origin'), origin);
