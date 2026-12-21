@@ -1,76 +1,46 @@
-/**
- * ProfilePage.jsx — User profile with stats and settings
- *
- * Displays:
- * - Viewing summary stats (content watched, list items, avg score, profiles)
- * - Preferences & settings list
- * - Sign out button
- *
- * Props:
- *   - userId (string): Current user's Firebase UID
- *   - onSignOut (function): Sign out handler
- */
+import React, {useState} from 'react';
+import { Clapperboard, Bookmark, Play, ChevronRight } from 'lucide-react';
 
-import React from 'react';
-import { Clapperboard, Bookmark, Star, Users, ChevronRight } from 'lucide-react';
-
-const ProfilePage = ({ userId, onSignOut }) => {
+export default function ProfilePage({name, user, onSignOut, setPage, count, stats, clearHistory}) {
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState(false);
+  const finished = stats.filter(item => item.finished).length;
   const userStats = [
-    { label: 'Content Watched', value: 145, unit: 'Hours', icon: Clapperboard },
-    { label: 'Items on My List', value: 12, unit: 'Titles', icon: Bookmark },
-    { label: 'Avg. Critic Score', value: 91, unit: '%', icon: Star },
-    { label: 'Profiles Active', value: 1, unit: '/ 4', icon: Users },
+    {label:'Films finished', value:finished, icon:Clapperboard},
+    {label:'In progress', value:stats.length - finished, icon:Play},
+    {label:'Items on My List', value:count, icon:Bookmark},
   ];
-
-  const settings = [
-    { id: 1, name: 'Playback Quality', value: '4K HDR' },
-    { id: 2, name: 'Subtitle Appearance', value: 'White, Large' },
-    { id: 3, name: 'Language Preference', value: 'English (Primary)' },
-    { id: 4, name: 'Notification Settings', value: 'On (New Critics Picks)' },
-  ];
-
   return (
-    <main className="page-container" style={{ color: 'var(--color-text-primary)' }}>
-      <h1 className="page-title" style={{ marginBottom: 'var(--space-3)' }}>My Profile</h1>
-      <p className="page-subtitle" style={{ marginTop: 0 }}>User ID: {userId}</p>
-
-      {/* Viewing Summary Stats */}
+    <main className="page-container">
+      <h1 className="page-title">My Profile</h1>
+      <p className="page-subtitle">{user ? name : 'Guest · My List is saved in this browser.'}</p>
       <div className="profile-card">
         <h2 className="profile-card__title">Viewing Summary</h2>
         <div className="profile-stats">
-          {userStats.map((stat) => (
+          {userStats.map(stat => (
             <div key={stat.label} className="profile-stat">
               <stat.icon className="profile-stat__icon" />
               <p className="profile-stat__value">{stat.value}</p>
-              <p className="profile-stat__unit">{stat.unit}</p>
               <p className="profile-stat__label">{stat.label}</p>
             </div>
           ))}
         </div>
       </div>
-
-      {/* Settings & Preferences */}
       <div className="profile-card">
-        <h2 className="profile-card__title">Preferences & Settings</h2>
+        <h2 className="profile-card__title">Your library</h2>
         <div className="settings-list">
-          {settings.map((setting) => (
-            <div key={setting.id} className="settings-item">
-              <span className="settings-item__name">{setting.name}</span>
-              <div className="settings-item__value-group">
-                <span className="settings-item__value">{setting.value}</span>
-                <ChevronRight style={{ width: 24, height: 24, color: 'var(--color-text-dim)' }} />
-              </div>
-            </div>
-          ))}
+          <button className="settings-item" onClick={() => setPage('mylist')}>My List <ChevronRight/></button>
+          {!!stats.length && <button className="settings-item" onClick={() => {
+            if (confirm) clearHistory();
+            setConfirm(!confirm);
+          }}>{confirm ? 'Confirm clearing playback history on this device' : 'Clear playback history on this device'} <ChevronRight/></button>}
+          {confirm && <button className="guest-link" onClick={() => setConfirm(false)}>Cancel</button>}
         </div>
+        <p className="credit">Playback progress stays on this device. Guest and signed-in lists are kept separate.</p>
       </div>
-
-      {/* Sign Out */}
-      <button className="btn btn--danger" onClick={onSignOut}>
-        Sign Out
-      </button>
+      {error && <p role="alert">Could not sign out. Please try again.</p>}
+      {user ? <button className="btn btn--danger" onClick={() => onSignOut().catch(() => setError(true))}>Sign Out</button> :
+        <button className="btn btn--primary" onClick={() => setPage('login')}>Sign In or Sign Up</button>}
     </main>
   );
-};
-
-export default ProfilePage;
+}

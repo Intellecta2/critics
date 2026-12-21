@@ -1,119 +1,59 @@
-/**
- * server.js — CriticsApp Express API Server
- *
- * This is the main entry point for the backend. It initializes Express,
- * connects to MongoDB Atlas via Mongoose, and mounts the content API routes.
- *
- * ARCHITECTURE NOTE — CORS & State Boundaries:
- * ─────────────────────────────────────────────
- * In development, the frontend (Vite) runs on port 5173 and the backend
- * (Express) runs on port 3001. These are two separate origins:
- *   - Frontend: http://localhost:5173
- *   - Backend:  http://localhost:3001
- *
- * Browsers enforce the Same-Origin Policy, which blocks cross-origin
- * requests by default. The `cors()` middleware tells the browser:
- * "Requests from http://localhost:5173 are allowed to access this API."
- *
- * Without CORS, every axios.get() call from the React app would fail
- * with a CORS policy error in the browser console.
- *
- * In production, both frontend and API would typically share the same
- * domain (or use a CDN + API gateway), making CORS less of a concern.
- */
-
 require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
-const bodyParser = require('body-parser');
-
-// Import route modules
 const contentRoutes = require('./routes/content.routes');
 
-// Initialize Express application
 const app = express();
-const PORT = process.env.PORT || 3001;
-
-// ─── MIDDLEWARE ───────────────────────────────────────────────────────────────
-
-/**
- * CORS Configuration
- * Allows the Vite development server (port 5173) to make API requests
- * to this Express server (port 3001). This is the bridge that lets the
- * decoupled frontend communicate with the backend across origin boundaries.
- */
-const allowedOrigins = [
-  'http://localhost:5173',
-  process.env.FRONTEND_ORIGIN
-].filter(Boolean);
-
-app.use(
-  cors({
-    origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'));
-      }
-    },
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
-
-/**
- * Body Parser
- * Parses incoming JSON request bodies so they're available as req.body
- * in route handlers. Essential for the POST /api/content endpoint.
- */
-app.use(bodyParser.json());
-
-// ─── DATABASE CONNECTION ─────────────────────────────────────────────────────
-
-/**
- * MongoDB Atlas Connection
- * Replace the placeholder URI with your actual MongoDB Atlas connection string.
- * Format: mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>
- *
- * The connection string can be set via:
- *   1. Environment variable MONGODB_URI (recommended for production)
- *   2. A .env file in the backend directory (recommended for development)
- */
-const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb+srv://YOUR_USERNAME:YOUR_PASSWORD@YOUR_CLUSTER.mongodb.net/criticsapp?retryWrites=true&w=majority';
-
-mongoose
-  .connect(MONGODB_URI)
-  .then(() => {
-    console.log('✅ Connected to MongoDB Atlas — CriticsApp database');
-  })
-  .catch((err) => {
-    console.error('❌ MongoDB connection error:', err.message);
-    console.error('   Make sure your MONGODB_URI is set correctly in .env');
-    process.exit(1);
-  });
-
-// ─── ROUTES ──────────────────────────────────────────────────────────────────
-
-/**
- * Mount content routes at /api/content
- * All routes defined in content.routes.js are prefixed with this path:
- *   GET  /api/content       → Fetch all content
- *   GET  /api/content/:id   → Fetch single content
- *   POST /api/content       → Create new content
- */
-app.use('/api/content', contentRoutes);
-
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'CriticsApp API', port: PORT });
+app.disable('x-powered-by');
+const origins = ['https://critics-eta.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173',
+  ...(process.env.FRONTEND_ORIGIN || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)];
+app.use(cors({ origin: origins, methods: ['GET', 'HEAD'] }));
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  next();
 });
 
-// ─── START SERVER ────────────────────────────────────────────────────────────
-
-app.listen(PORT, () => {
-  console.log(`\n🎬 CriticsApp API Server running on http://localhost:${PORT}`);
-  console.log(`   Frontend expected at: http://localhost:5173`);
-  console.log(`   API base: http://localhost:${PORT}/api/content\n`);
+app.locals.ready = () => mongoose.connection.readyState === 1;
+app.get('/', (_, res) => res.json({ service: 'Critics API', catalog: '/api/content' }));
+app.get('/api/health', (_, res) => {
+  res.set('Cache-Control', 'no-store').status(app.locals.ready() ? 200 : 503)
+    .json({ status: app.locals.ready() ? 'ok' : 'unavailable', database: app.locals.ready() ? 'connected' : 'disconnected' });
 });
+app.use('/api/content', (req, res, next) => {
+  if (!['GET', 'HEAD'].includes(req.method)) return res.set('Allow', 'GET, HEAD').status(405).json({ error: 'Read only' });
+  if (!app.locals.ready()) return res.set('Retry-After', '10').status(503).json({ error: 'Catalog temporarily unavailable' });
+  next();
+}, contentRoutes);
+app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+app.use((err, req, res, next) => {
+  console.error('Request failed', err.name);
+  res.status(503).set('Retry-After', '10').json({ error: 'Catalog temporarily unavailable' });
+});
+
+// Retry initial failures. Once connected, the MongoDB driver handles reconnection.
+async function connect(attempt = 0) {
+  if (!process.env.MONGODB_URI) {
+    console.error('MONGODB_URI is required');
+    return;
+  }
+  try {
+    await mongoose.connect(process.env.MONGODB_URI, {
+      dbName: process.env.MONGODB_DB || 'critics',
+      serverSelectionTimeoutMS: 6000, connectTimeoutMS: 6000, maxPoolSize: 8,
+      autoIndex: false, autoCreate: false, bufferCommands: false
+    });
+    console.info('Catalog connected');
+  } catch (error) {
+    const delay = Math.min(60000, 2000 * 2 ** Math.min(5, attempt));
+    console.error('Catalog connection failed', error.name, 'retrying in', delay / 1000, 'seconds');
+    setTimeout(() => connect(attempt + 1), delay).unref();
+  }
+}
+
+if (require.main === module) {
+  const server = app.listen(Number(process.env.PORT || 3001), process.env.HOST || (process.env.RENDER ? "0.0.0.0" : "127.0.0.1"), () => console.info('Critics API listening'));
+  connect();
+  process.once('SIGTERM', () => server.close(() => mongoose.disconnect()));
+}
+module.exports = app;

@@ -3,7 +3,7 @@
  *
  * Renders a panel with filter chip buttons for:
  * - Minimum critic score (90%+, 85%+, 80%+)
- * - Content type (Movie, Series, Documentary)
+ * - Content type (Movie, Series, Short)
  * - Release year (2024, 2023, 2022)
  *
  * Props:
@@ -14,12 +14,12 @@
  */
 
 import React from 'react';
-import { X, Film, Monitor, BookOpen } from 'lucide-react';
+import { X, Film, Monitor, Clapperboard } from 'lucide-react';
 
 const AdvancedFilterPanel = ({ filters, setFilters, onClose, onApply }) => {
   const filterOptions = {
     score: [90, 85, 80],
-    type: ['Movie', 'Series', 'Documentary'],
+    type: ['Movie', 'Series', 'Short'],
     year: [2020, 2010, 2000],
   };
 
@@ -48,14 +48,14 @@ const AdvancedFilterPanel = ({ filters, setFilters, onClose, onApply }) => {
   const typeIcons = {
     Movie: Film,
     Series: Monitor,
-    Documentary: BookOpen,
+    Short: Clapperboard,
   };
 
   return (
     <div className="filter-panel">
       <div className="filter-panel__header">
         Advanced Filters
-        <button className="filter-panel__close" onClick={onClose}>
+        <button aria-label="Close filters" className="filter-panel__close" onClick={onClose}>
           <X style={{ width: 24, height: 24 }} />
         </button>
       </div>

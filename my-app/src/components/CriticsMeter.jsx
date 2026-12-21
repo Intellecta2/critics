@@ -1,14 +1,3 @@
-/**
- * CriticsMeter.jsx — Circular score gauge with user score
- *
- * Renders an SVG ring that fills proportionally to the critics score,
- * color-coded green/yellow/red. Also displays the community user score.
- *
- * Props:
- *   - score (number): Critics score 0-100
- *   - userScore (number): User/community score 0-100
- */
-
 import React from 'react';
 import { Users } from 'lucide-react';
 
@@ -27,7 +16,8 @@ export const getStrokeColorClass = (score) => {
 };
 
 const CriticsMeter = ({ score, userScore }) => {
-  const radius = 24;
+  if (!Number.isFinite(score)) return null;
+  const radius = 21.5;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (score / 100) * circumference;
 
@@ -67,11 +57,11 @@ const CriticsMeter = ({ score, userScore }) => {
 
       {/* Labels */}
       <div>
-        <div className="critics-meter__label">Critics' Consensus</div>
+        <div className="critics-meter__label">Critics Score</div>
         <div className="critics-meter__user-score">
           <Users style={{ width: 16, height: 16, color: '#a855f7' }} />
-          User Score:
-          <span className="critics-meter__user-score-value">{userScore}%</span>
+          IMDb
+          <span className="critics-meter__user-score-value">{userScore}/10</span>
         </div>
       </div>
     </div>

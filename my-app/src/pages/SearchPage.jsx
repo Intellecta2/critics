@@ -14,12 +14,13 @@
  *   - allContent (array): All content from API
  */
 
+import { search } from '../catalog';
 import React, { useState } from 'react';
 import { Search, Filter, X } from 'lucide-react';
 import ContentCard from '../components/ContentCard';
 import AdvancedFilterPanel from '../components/AdvancedFilterPanel';
 
-const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onPlayDirect }) => {
+const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onPlayDirect, history, watchOnly = false }) => {
   const [query, setQuery] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [activeFilters, setActiveFilters] = useState({
@@ -33,30 +34,22 @@ const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onP
   };
 
   // Combined filtering: text search + advanced filters
-  const filteredContent = allContent.filter((item) => {
-    const matchesQuery =
-      item.title.toLowerCase().includes(query.toLowerCase()) ||
-      item.genre.toLowerCase().includes(query.toLowerCase());
-
-    const matchesScore = activeFilters.score === 0 || item.critics_score >= activeFilters.score;
-    const matchesType = activeFilters.type === '' || item.content_type === activeFilters.type;
-    const matchesYear = activeFilters.year === 0 || item.year >= activeFilters.year;
-
-    return matchesQuery && matchesScore && matchesType && matchesYear;
-  });
+  const pool = watchOnly ? allContent.filter(title => title.film) : allContent;
+  const genres = [...new Set(pool.flatMap(title => title.genre.split(',').map(value => value.trim())))].sort();
+  const filteredContent = search(pool, query, activeFilters);
 
   const hasActiveFilters =
-    activeFilters.score > 0 || activeFilters.type !== '' || activeFilters.year > 0;
+    activeFilters.full || activeFilters.genre || activeFilters.score > 0 || activeFilters.type !== '' || activeFilters.year > 0;
 
   return (
     <main className="page-container">
-      <h1 className="page-title">Precise Search</h1>
+      <h1 className="page-title">{watchOnly ? 'Watch films' : 'Search'}</h1>
 
       {/* Search bar + filter toggle */}
       <div className="search-bar-container">
         <input
           type="text"
-          placeholder="Search titles or genres..."
+          placeholder="Titles, genres, cast or directors" aria-label="Search titles, genres, cast or directors"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="search-input"
@@ -67,7 +60,7 @@ const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onP
           className={`filter-toggle-btn ${
             isFilterOpen ? 'filter-toggle-btn--active' : 'filter-toggle-btn--inactive'
           }`}
-          aria-label="Toggle Advanced Filters"
+          aria-expanded={isFilterOpen} aria-label="Toggle Advanced Filters"
         >
           <Filter style={{ width: 28, height: 28 }} />
         </button>
@@ -83,10 +76,13 @@ const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onP
         />
       )}
 
+      {!watchOnly && <button aria-pressed={!!activeFilters.full} className={'filter-chip ' + (activeFilters.full ? 'filter-chip--active' : 'filter-chip--inactive')}
+        onClick={() => setActiveFilters(prev => ({...prev, full: !prev.full}))}>Full films only</button>}
       {/* Active filter tags */}
       {hasActiveFilters && (
         <div className="active-filters">
-          <span className="active-filters__label">Active Filters:</span>
+          {activeFilters.full && <span className="active-filters__tag">Full films</span>}
+          {activeFilters.genre && <span className="active-filters__tag">{activeFilters.genre}</span>}
           {activeFilters.score > 0 && (
             <span className="active-filters__tag">{activeFilters.score}%+ Score</span>
           )}
@@ -109,20 +105,14 @@ const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onP
       {query.length === 0 && (
         <div style={{ marginBottom: 'var(--space-8)' }}>
           <h2 className="popular-searches__title" style={{ fontSize: 'var(--font-size-xl)', marginBottom: 'var(--space-3)' }}>
-            Popular Searches
+            Browse by Genre
           </h2>
           <div className="popular-searches__tags">
-            {[
-              'Sci-Fi',
-              'Action',
-              'Drama',
-              'Crime',
-              'Adventure',
-              'Animation',
-            ].map((term) => (
+            {genres.map((term) => (
               <button
                 key={term}
-                onClick={() => setQuery(term)}
+                aria-pressed={activeFilters.genre === term}
+                onClick={() => setActiveFilters(prev => ({...prev, genre: prev.genre === term ? '' : term}))}
                 className="popular-tag"
               >
                 {term}
@@ -147,13 +137,14 @@ const SearchPage = ({ onCardClick, watchlist, allContent, onToggleWatchlist, onP
       {filteredContent.length > 0 && (
         <>
           <h2 className="search-results-title">
-            {query || hasActiveFilters ? `Search Results (${filteredContent.length})` : `All Movies & Series (${filteredContent.length})`}
+            {query || hasActiveFilters ? `Search Results (${filteredContent.length})` : `All Titles (${filteredContent.length})`}
           </h2>
           <div className="content-grid">
             {filteredContent.map((item) => (
               <ContentCard
                 key={item._id}
                 content={item}
+                progress={history[item._id]}
                 onClick={onCardClick}
                 isAdded={watchlist.includes(item._id)}
                 onToggleWatchlist={onToggleWatchlist}

@@ -10,7 +10,7 @@
  */
 
 import React from 'react';
-import { Bookmark, Search, Settings } from 'lucide-react';
+import { Bookmark, Search, Settings, Play } from 'lucide-react';
 
 const FooterNav = ({ page, setPage }) => {
   const navItems = [
@@ -35,6 +35,7 @@ const FooterNav = ({ page, setPage }) => {
         </svg>
       ),
     },
+    {key:'watch', label:'Watch', icon:<Play size={24}/>},
     {
       key: 'mylist',
       label: 'My List',

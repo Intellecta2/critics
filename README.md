@@ -1,21 +1,17 @@
-# CriticsApp
+# Critics
 
-A curated streaming platform where content is aggregated by professional reviews, featuring metrics like critics' scores, technical specs, and highly optimized video streaming.
+[Open Critics](https://critics-eta.vercel.app/) · [Browse full films](https://critics-eta.vercel.app/#watch)
 
-## Project Structure
+Critics helps you choose a film, see who made it, and watch it where available. The Home page keeps the original Critics meter, cyan navigation, purple profile and poster shelves. Watch opens the playable library. Search covers the wider catalog of movies and series.
 
-This project is a decoupled full-stack application:
-- `backend/`: Node.js + Express + MongoDB Atlas
-- `my-app/`: React + Vite + Vanilla CSS + Firebase
+## What you can do
 
-## Features
+- Play five feature-length movies from their publishers on YouTube and seven open short films from Blender Studio. Each title identifies its source. YouTube controls regional availability, captions and playback quality for its uploads.
+- Search by title, cast, genre, director or year. Combine genre, content type, release year, score and full-film filters.
+- Save titles to My List and resume full films. Guests use browser storage. Firebase accounts sync My List across devices. Playback history and recommendations are local to the active profile on the device.
+- Get playable recommendations after saving or watching a title. The recommender learns a preference vector from the local catalog and the viewer's activity.
+- Watch trailers for the original 60 catalog entries and follow a title search to viewing providers in India.
 
-- **Authentication**: Email/Password and Google OAuth via Firebase Auth.
-- **Database**: MongoDB Atlas for content metadata; Firestore for user watchlists.
-- **Security**: Firestore Rules configured to ensure users can only read/write their own watchlists.
-- **Frontend**: Responsive, modern UI using a pure Vanilla CSS design system.
-- **Video**: HLS Adaptive video playback.
+## Project guides
 
-## Getting Started
-
-Please see the [Deployment](Deployment.md) and [Environment](Environment.md) guides for instructions on running locally or deploying to production.
+[Product assessment and streaming research](Architecture.md) · [Local setup](Environment.md) · [Deploy and recover](Deployment.md) · [Release checks](Checklist.md)

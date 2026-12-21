@@ -1,107 +1,54 @@
-/**
- * HomePage.jsx — Landing page with hero banner and content rows
- *
- * Displays:
- * - Featured hero section with the first trending content item
- * - Multiple content rows: Critics' Picks, Continue Watching,
- *   Trending, and Recommended
- *
- * Props:
- *   - allContent (array): All content from API
- *   - criticsPicks (array): Filtered critics_picks === true items
- *   - onCardClick (function): Called when a content card is clicked
- *   - watchlist (array): User's watchlist IDs
- */
-
 import React from 'react';
 import { Play, Info, Clapperboard } from 'lucide-react';
 import CriticsMeter from '../components/CriticsMeter';
+import { recommend } from '../recommendations';
 import ContentRow from '../components/ContentRow';
 
-const HomePage = ({ allContent, criticsPicks, onCardClick, watchlist, onToggleWatchlist, onPlayDirect }) => {
-  // Featured hero: first trending item from critics picks
-  const featuredContent = criticsPicks.find((c) => c.trending) || criticsPicks[0];
-
-  // Build content row segments
-  const recommended = allContent.filter((c) => !c.critics_picks);
-  const trending = allContent.filter((c) => c.trending);
-
+export default function HomePage({allContent, history, ...actions}) {
+  const picks = allContent.filter(t => t.critics_picks);
+  const featured = picks.find(t => t.trending && t.backdrop_url) || picks[0] || allContent[0];
+  const films = allContent.filter(t => t.film);
+  const unfinished = films.filter(t => history[t._id] && !history[t._id].finished)
+    .sort((a,b) => history[b._id].updated - history[a._id].updated);
+  const rows = [
+    ['Continue Watching', unfinished],
+    ['Picked for You', recommend(allContent, actions.watchlist, history)],
+    ['Watch Now · Feature Films', films.filter(t => t.content_type === 'Movie')],
+    ['Watch Now · Short Films', films.filter(t => t.content_type === 'Short')],
+    ["Critics' Picks", picks],
+    ['Popular Picks', allContent.filter(t => t.trending)],
+    ['Series', allContent.filter(t => t.content_type === 'Series')],
+    ...['Action', 'Sci-Fi', 'Drama', 'Comedy', 'Thriller', 'Animation'].map(genre => [
+      genre + ' Movies', allContent.filter(t => t.content_type === 'Movie' && t.genre.includes(genre)),
+    ]),
+  ];
   return (
     <main className="home-page">
-      {/* ── Featured Hero Section ─────────────────────────────── */}
-      {featuredContent && (
-        <div
-          className="hero"
-          style={{
-            backgroundImage: `url(${featuredContent.backdrop_url || featuredContent.poster_url})`,
-            backgroundPosition: 'top center'
-          }}
-        >
-          <div className="hero__gradient" />
-          <div className="hero__content">
-            <Clapperboard className="hero__icon" />
-            <h1 className="hero__title">{featuredContent.title}</h1>
-            <p className="hero__synopsis">{featuredContent.synopsis}</p>
-
-            <CriticsMeter
-              score={featuredContent.critics_score}
-              userScore={featuredContent.user_score}
-            />
-
-            <div className="hero__actions">
-              <button className="btn btn--primary" onClick={() => onPlayDirect(featuredContent)}>
-                <Play style={{ width: 24, height: 24, fill: '#000' }} /> Play Now
-              </button>
-              <button
-                className="btn btn--secondary"
-                onClick={() => onCardClick(featuredContent._id)}
-              >
-                <Info style={{ width: 24, height: 24 }} /> More Info
-              </button>
-            </div>
+      <div className="hero">
+        <img className="hero__art" src={featured.backdrop_url || featured.poster_url}
+          onError={e => {if (e.currentTarget.src !== featured.poster_url) e.currentTarget.src = featured.poster_url;}}
+          alt="" fetchpriority="high" />
+        <div className="hero__gradient" />
+        <div className="hero__content">
+          <div className="hero__eyebrow"><Clapperboard className="hero__icon" /> Critics’ Pick</div>
+          <h1 className="hero__title">{featured.title}</h1>
+          <p className="hero__metadata">{[featured.year, featured.duration, featured.genre].join('  ·  ')}</p>
+          <p className="hero__synopsis">{featured.synopsis}</p>
+          <CriticsMeter score={featured.critics_score} userScore={featured.imdb_rating} />
+          <div className="hero__actions">
+            {(featured.film || featured.trailer) && <button className="btn btn--primary" onClick={() => actions.onPlayDirect(featured)}>
+              <Play size={20} fill="currentColor" /> {featured.film ? 'Play Now' : 'Watch Trailer'}
+            </button>}
+            <button className="btn btn--secondary" onClick={() => actions.onCardClick(featured._id)}>
+              <Info size={20} /> More Info
+            </button>
           </div>
         </div>
-      )}
-
-      {/* ── Content Rows ──────────────────────────────────────── */}
-      <div className="home-page__rows">
-        <ContentRow
-          title="Critics' Picks (90%+ Score)"
-          content={criticsPicks}
-          onCardClick={onCardClick}
-          watchlist={watchlist}
-          onToggleWatchlist={onToggleWatchlist}
-          onPlayDirect={onPlayDirect}
-        />
-        <ContentRow
-          title="Trending Now"
-          content={trending}
-          onCardClick={onCardClick}
-          watchlist={watchlist}
-          onToggleWatchlist={onToggleWatchlist}
-          onPlayDirect={onPlayDirect}
-        />
-        
-        {/* Dynamic Genre Rows */}
-        {['Action', 'Sci-Fi', 'Drama', 'Comedy', 'Thriller', 'Animation'].map(genre => {
-          const genreMovies = allContent.filter(c => c.genre?.includes(genre));
-          if (genreMovies.length === 0) return null;
-          
-          return (
-            <ContentRow
-              key={genre}
-              title={`${genre} Movies`}
-              content={genreMovies}
-              onCardClick={onCardClick}
-              watchlist={watchlist}
-              onToggleWatchlist={onToggleWatchlist}
-              onPlayDirect={onPlayDirect}
-            />
-          );
-        })}
       </div>
+      <div className="home-page__rows">
+        {rows.map(([title,items]) => <ContentRow key={title} title={title} content={items} {...actions} history={history} />)}
+      </div>
+      <footer className="credits">Short films and artwork © Blender Foundation · <a href="https://studio.blender.org/films/" target="_blank" rel="noreferrer">Blender Studio</a>. Film credits and licenses are in More Info.</footer>
     </main>
   );
-};
-
-export default HomePage;
+}

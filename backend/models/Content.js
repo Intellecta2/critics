@@ -5,7 +5,6 @@
  * It maps directly to the API response contract consumed by the React frontend.
  *
  * Key design decisions:
- * - `hls_stream_url` is required because video playback is the app's core feature.
  * - `critics_picks` is a boolean flag the frontend uses to filter the "Critics' Picks" row.
  * - `poster_url` stores the IMDB poster image URL for thumbnail display.
  * - `imdb_rating` stores the original IMDB decimal rating (e.g. 9.3).
@@ -43,7 +42,7 @@ const contentSchema = new mongoose.Schema(
     },
     hls_stream_url: {
       type: String,
-      required: [true, 'HLS stream URL is required'],
+      default: '',
     },
     youtube_url: {
       type: String,

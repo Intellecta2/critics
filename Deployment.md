@@ -1,37 +1,17 @@
-# Deployment Guide
+# Deployment and recovery
 
-This project is designed to be deployed with the Frontend on Vercel and the Backend on Render.
+Vercel serves the React frontend from `my-app` on the original Critics domain. Render serves the API from `backend`. Both projects track the GitHub main branch. Vercel rewrites `/api/*` to Render before the SPA fallback. Render reads its port from the host and its Atlas URI from its existing secret environment.
 
-## 1. Backend (Render)
+## Diagnose a blank catalog
 
-1. Connect your GitHub repository to Render.
-2. Create a new **Web Service**.
-3. Set the Root Directory to `backend` (or just leave blank and Render will use the settings from `render.yaml` if you connect using Blueprint).
-4. Build Command: `npm install`
-5. Start Command: `npm start`
-6. Set the Environment Variables:
-   - `PORT`: `3001`
-   - `MONGODB_URI`: Your MongoDB Atlas connection string.
-   - `FRONTEND_ORIGIN`: The URL of your Vercel deployment (e.g., `https://criticsapp.vercel.app`).
+1. Open [database readiness](https://critics-eta.vercel.app/api/health). A 503 means the service cannot currently read from its database connection. Compare with [Render directly](https://critics-f8yp.onrender.com/api/health).
+2. Check that Render's current outbound CIDRs are listed in the correct Atlas project and that the database user can read the named database. Use the ranges shown by Render for this specific service. [Render and Atlas](https://render.com/docs/connect-to-mongodb-atlas)
+3. Run `npm run verify -- https://critics-eta.vercel.app` in `backend`. This checks the live catalog and its stable IDs through the public frontend. The working catalog is in `critics.contents`. Four demonstration titles indicate the wrong database.
+4. If the frontend returns HTML at the API path, confirm that Vercel built the correct root with `my-app/vercel.json`. If an external publisher disables playback, remove or replace that specific entry with a verified source.
+5. Roll back via a Git revert of the release or the host's previous deployment. The release needs no MongoDB data migration. Keep credentials in provider secret settings when rolling back.
 
-*Note: You can use the included `backend/render.yaml` as a Blueprint.*
+## Catalog maintenance
 
-## 2. Frontend (Vercel)
+Maintain publisher embeds in `my-app/src/data/features.json`, open films in `films.json`, and the public fallback in `catalog.json`. Test with `npm run verify -- https://critics-eta.vercel.app --media` from `backend`. The optional seed command adds missing records by title and year. It is unnecessary for deployment to the existing database.
 
-1. Connect your GitHub repository to Vercel.
-2. Create a new Project.
-3. Set the Framework Preset to **Vite**.
-4. Set the Root Directory to `my-app`.
-5. Build Command: `npm run build`
-6. Output Directory: `dist`
-7. Set the Environment Variables:
-   - `VITE_API_URL`: The URL of your Render backend deployment (e.g., `https://criticsapp-backend.onrender.com/api/content`).
-
-*Note: The included `my-app/vercel.json` configures SPA routing rewrites.*
-
-## 3. Firebase (Firestore Rules)
-
-To deploy the Firestore security rules:
-1. Ensure you have the Firebase CLI installed (`npm install -g firebase-tools`).
-2. Run `firebase login` and `firebase use critics-da3a0`.
-3. Run `firebase deploy --only firestore:rules`.
+If a database password was shared, create a replacement application credential, update the Render secret, verify readiness and then retire the exposed credential after checking other consumers. Review historic metadata-provider keys as well.

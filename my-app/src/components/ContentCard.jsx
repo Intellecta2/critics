@@ -1,79 +1,40 @@
-/**
- * ContentCard.jsx — Poster card with hover overlay
- *
- * Displays a content poster with a hover effect that reveals
- * the title, score, year, and a play button.
- *
- * Props:
- *   - content (object): Content data with _id, title, critics_score, year
- *   - onClick (function): Called with content._id when card is clicked
- *   - isAdded (boolean): Whether this item is in the user's watchlist
- */
-
-import React from 'react';
+import React, { useState } from 'react';
 import { Play, Star, Bookmark, Plus } from 'lucide-react';
 import { getScoreColorClass } from './CriticsMeter';
 
-const ContentCard = ({ content, onClick, isAdded, onToggleWatchlist, onPlayDirect }) => {
-  const scoreClass = getScoreColorClass(content.critics_score);
-
+export default function ContentCard({content, onClick, isAdded, onToggleWatchlist, onPlayDirect, progress}) {
+  const [failed, setFailed] = useState(false);
+  const {title, _id, film, trailer, critics_score: score, poster_url: poster} = content;
+  const resume = progress && !progress.finished;
+  const play = film ? (resume ? 'Resume' : 'Play') : 'Trailer';
   return (
-    <div
-      className="content-card"
-      onClick={() => onClick(content._id)}
-      role="button"
-      tabIndex={0}
-      aria-label={`View details for ${content.title}`}
-      onKeyDown={(e) => e.key === 'Enter' && onClick(content._id)}
-    >
-      {/* Poster image */}
-      <div
-        className="content-card__poster"
-        style={{
-          backgroundImage: `url(${content.poster_url || 'https://placehold.co/300x450/111827/FFFFFF?text=No+Poster'})`,
-        }}
-      />
-
-      {/* Watchlist bookmark indicator */}
-      {isAdded && <Bookmark className="content-card__bookmark" />}
-
-      {/* Hover overlay with details */}
+    <div className={'content-card' + (film ? ' content-card--film' : '')}>
+      <button className="card-detail" aria-label={'View details for ' + title} onClick={() => onClick(_id)}>
+        {poster && !failed ? <img className="content-card__poster" src={poster} alt="" loading="lazy" onError={() => setFailed(true)}/> :
+          <span className="content-card__poster missing-art">{title}</span>}
+        {isAdded && <Bookmark className="content-card__bookmark" />}
+        {film && <span className="film-label">{title}<small>{content.duration} · Full film</small></span>}
+        {resume && <progress value={progress.seconds} max={progress.duration} aria-label="Watched"/>}
+      </button>
       <div className="content-card__overlay">
         <div className="content-card__info">
-          <h3 className="content-card__title">{content.title}</h3>
+          <h3 className="content-card__title">{title}</h3>
           <div className="content-card__meta">
-            <span className={`content-card__score ${scoreClass}`}>
-              <Star style={{ width: 20, height: 20, fill: 'currentColor' }} />
-              {content.critics_score}%
-            </span>
+            {Number.isFinite(score) ? <span className={'content-card__score ' + getScoreColorClass(score)}>
+              <Star size={16} fill="currentColor" />{score}%
+            </span> : <span>{content.duration}</span>}
             <span className="content-card__year">{content.year}</span>
           </div>
-          <div className="content-card__actions" style={{ display: 'flex', gap: 'var(--space-2)', width: '100%' }}>
-            <button 
-              className="content-card__play-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onPlayDirect) onPlayDirect(content);
-              }}
-              style={{ flexGrow: 1 }}
-            >
-              <Play style={{ width: 16, height: 16, fill: 'currentColor' }} /> Play
-            </button>
-            <button 
-              className={`content-card__watchlist-btn ${isAdded ? 'content-card__watchlist-btn--added' : 'content-card__watchlist-btn--add'}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onToggleWatchlist) onToggleWatchlist(content._id);
-              }}
-              aria-label={isAdded ? "Remove from watchlist" : "Add to watchlist"}
-            >
-              {isAdded ? <Bookmark style={{ width: 16, height: 16, fill: 'currentColor' }} /> : <Plus style={{ width: 16, height: 16 }} />}
+          <div className="content-card__actions">
+            {(film || trailer) && <button className="content-card__play-btn" onClick={() => onPlayDirect(content)}
+              aria-label={play + ' ' + title}><Play size={15} fill="currentColor" />{play}</button>}
+            <button className={'content-card__watchlist-btn ' + (isAdded ? 'content-card__watchlist-btn--added' : '')}
+              onClick={() => onToggleWatchlist(_id)} aria-label={(isAdded ? 'Remove from My List ' : 'Add to My List ') + title}>
+              {isAdded ? <Bookmark size={17} fill="currentColor"/> : <Plus size={17}/>}
             </button>
           </div>
         </div>
       </div>
     </div>
   );
-};
-
-export default ContentCard;
+}

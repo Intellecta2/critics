@@ -1,12 +1,13 @@
 services:
   - type: web
-    name: criticsapp-backend
-    env: node
-    buildCommand: npm install
+    name: critics
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
     startCommand: npm start
     envVars:
-      - key: PORT
-        value: 3001
+      - key: MONGODB_DB
+        value: critics
       - key: MONGODB_URI
         sync: false
       - key: FRONTEND_ORIGIN

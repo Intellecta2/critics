@@ -1,29 +1,11 @@
-# Environment Configuration
+# Local development
 
-You need to configure environment variables for both the backend and frontend to run this project.
+Use Node 24.12 or later in the 24.x line. Install each package from its own lockfile with `npm ci`.
 
-## Backend (`backend/.env`)
+In `backend`, copy `.env.example` to `.env`. Set `MONGODB_URI` to a read-only application credential and `MONGODB_DB` to `critics`. Run `npm run dev`. The API listens on localhost port 3001 by default.
 
-Create a `.env` file in the `backend/` directory:
+In `my-app`, run `npm run dev`. Vite opens port 5173 and proxies `/api` to the backend. Guest browsing and the bundled catalog work before the API connects.
 
-```env
-# MongoDB Atlas Connection String
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>?retryWrites=true&w=majority
+Firebase's public web configuration lives in `my-app/src/config/firebase.js`. Email/password and Google sign-in use the configured Firebase project. Private database credentials belong in the backend environment only. For a separate deployment, register its domain in Firebase and review the per-user watchlist rules in `firestore.rules`.
 
-# Port to run the Express server on
-PORT=3001
-
-# Allowed origin for CORS (e.g., your local Vite server or Vercel URL)
-FRONTEND_ORIGIN=http://localhost:5173
-```
-
-## Frontend (`my-app/.env`)
-
-Create a `.env` file in the `my-app/` directory:
-
-```env
-# URL for the Express API
-VITE_API_URL=http://localhost:3001/api/content
-```
-
-*Note: In Vite, only environment variables prefixed with `VITE_` are exposed to the client-side code.*
+Run `npm test` in each package. Run `npm run build` in `my-app` for a production build.

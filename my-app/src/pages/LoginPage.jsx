@@ -10,7 +10,7 @@
  * is used to tie watchlist data directly to the user's Firestore document.
  *
  * Props:
- *   - onAuthSuccess (function): Called after successful authentication
+ *   - onBack returns to the catalog as a guest.
  */
 
 import React, { useState } from 'react';
@@ -18,23 +18,41 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../config/firebase';
 
-const LoginPage = () => {
+const LoginPage = ({ onBack }) => {
   const [activeTab, setActiveTab] = useState('signin'); // 'signin' or 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   // Clear error when switching tabs
   const handleTabSwitch = (tab) => {
+    setResetMessage('');
     setActiveTab(tab);
     setError('');
     setEmail('');
     setPassword('');
   };
+
+  async function resetPassword() {
+    setError('');
+    setResetMessage('');
+    if (!email.trim()) return setError('Enter your email address above to reset your password.');
+    setIsLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setResetMessage('If this email has a password account, look for a reset link in your inbox.');
+    } catch (err) {
+      setError(err.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not request a reset. Please try again later.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   // Email/Password Sign In
   const handleEmailSignIn = async (e) => {
@@ -46,7 +64,6 @@ const LoginPage = () => {
       await signInWithEmailAndPassword(auth, email, password);
       // onAuthStateChanged in App.jsx will pick up the auth state change
     } catch (err) {
-      console.error('Sign In Error:', err);
       setError(getFirebaseErrorMessage(err.code, err.message));
     } finally {
       setIsLoading(false);
@@ -63,7 +80,6 @@ const LoginPage = () => {
       await createUserWithEmailAndPassword(auth, email, password);
       // onAuthStateChanged in App.jsx will pick up the auth state change
     } catch (err) {
-      console.error('Sign Up Error:', err);
       setError(getFirebaseErrorMessage(err.code, err.message));
     } finally {
       setIsLoading(false);
@@ -79,7 +95,6 @@ const LoginPage = () => {
       await signInWithPopup(auth, googleProvider);
       // onAuthStateChanged in App.jsx will pick up the auth state change
     } catch (err) {
-      console.error('Google Sign In Error:', err);
       // Ignore popup-closed-by-user errors
       if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
         setError(getFirebaseErrorMessage(err.code, err.message));
@@ -92,7 +107,7 @@ const LoginPage = () => {
   // Map Firebase error codes to user-friendly messages
   const getFirebaseErrorMessage = (code, message) => {
     if (code?.includes('api-key-not-valid')) {
-      return 'Invalid Firebase API Key. Please update your config in src/config/firebase.js';
+      return 'Sign-in is temporarily unavailable. You can continue as a guest.';
     }
     
     const messages = {
@@ -105,7 +120,7 @@ const LoginPage = () => {
       'auth/invalid-credential': 'Invalid email or password.',
       'auth/too-many-requests': 'Too many attempts. Please try again later.',
     };
-    return messages[code] || `Error: ${message || code || 'An unexpected error occurred'}`;
+    return messages[code] || 'Sign-in failed. Please try again or continue as guest.';
   };
 
   const handleSubmit = activeTab === 'signin' ? handleEmailSignIn : handleEmailSignUp;
@@ -116,7 +131,7 @@ const LoginPage = () => {
         {/* Logo */}
         <div className="login-card__logo">Critics</div>
         <p className="login-card__subtitle">
-          Sign in to access your curated streaming experience
+          Sign in to sync My List across your devices.
         </p>
 
         {/* Tabs */}
@@ -136,15 +151,15 @@ const LoginPage = () => {
         </div>
 
         {/* Error message */}
-        {error && <div className="login-error">{error}</div>}
+        {error && <div className="login-error" role="alert">{error}</div>}
 
         {/* Email/Password form */}
         <form className="login-form" onSubmit={handleSubmit}>
           <input
             type="email"
-            placeholder="Email address"
+            aria-label="Email address" placeholder="Email address"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {setEmail(e.target.value); setResetMessage('');}}
             className="login-input"
             required
             id="login-email"
@@ -152,7 +167,7 @@ const LoginPage = () => {
           />
           <input
             type="password"
-            placeholder="Password"
+            aria-label="Password" placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="login-input"
@@ -173,6 +188,9 @@ const LoginPage = () => {
                 : 'Create Account'}
           </button>
         </form>
+
+        {activeTab === 'signin' && <button type="button" className="guest-link" onClick={resetPassword} disabled={isLoading}>Forgot password?</button>}
+        {resetMessage && <p className="credit" role="status">{resetMessage}</p>}
 
         {/* Divider */}
         <div className="login-divider">or continue with</div>
@@ -204,6 +222,7 @@ const LoginPage = () => {
           </svg>
           Sign in with Google
         </button>
+        <button className="guest-link" onClick={onBack}>Continue as guest</button>
       </div>
     </div>
   );

@@ -1,61 +1,97 @@
-/**
- * VideoPlayer.jsx — HLS Adaptive Video Player Component
- *
- * Uses react-player/lazy to load the player library only when the
- * component is rendered (code-splitting for performance).
- *
- * Props:
- *   - streamUrl (string): The .m3u8 HLS manifest URL (from CDN/CloudFront)
- *   - onEnd (function): Callback when video playback ends
- *
- * Architecture:
- *   - The player is wrapped in a 100vw x 100vh container for fullscreen playback
- *   - forceHLS: true ensures the HLS.js library is loaded for .m3u8 streams
- *   - A "Back" button overlays the player to exit playback mode
- *   - The parent App.jsx controls visibility via the `isPlaying` state
- */
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
+import YouTubeFilm from './YouTubeFilm';
+import Overlay from './Overlay';
 
-import React from 'react';
-import ReactPlayer from 'react-player/lazy';
-import { ArrowLeft } from 'lucide-react';
+function Film({content, progress, savePosition}) {
+  const {film, _id} = content;
+  const ref = useRef(null);
+  const start = useRef(progress && !progress.finished ? progress.seconds : 0);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const save = useRef(savePosition);
+  save.current = savePosition;
+  useEffect(() => {
+    const media = ref.current;
+    let hls, cancelled = false, fallback = false, lastSave = 0;
+    function remember(force = false) {
+      if (cancelled || media.readyState < 1 || !Number.isFinite(media.duration)) return;
+      if (!force && Date.now() - lastSave < 5000) return;
+      lastSave = Date.now();
+      start.current = media.ended ? 0 : media.currentTime;
+      save.current(_id, media.currentTime, media.duration);
+    }
+    const update = () => remember();
+    const flush = () => remember(true);
+    const resume = () => {
+      if (start.current > 0 && start.current < media.duration - 2) media.currentTime = start.current;
+      media.play().catch(() => {}); // Native play control remains available if autoplay is blocked.
+    };
+    function playMp4() {
+      if (cancelled || fallback) return;
+      fallback = true;
+      hls?.destroy();
+      media.src = film.mp4;
+    }
+    const onError = () => {
+      if (!fallback) playMp4();
+      else setFailed(true);
+    };
+    media.addEventListener('loadedmetadata', resume);
+    media.addEventListener('error', onError);
+    media.addEventListener('timeupdate', update);
+    media.addEventListener('pause', flush);
+    media.addEventListener('ended', flush);
+    window.addEventListener('pagehide', flush);
+    if (!film.hls) playMp4();
+    else if (media.canPlayType('application/vnd.apple.mpegurl')) media.src = film.hls;
+    else import('hls.js').then(({default: Hls}) => {
+      if (cancelled) return;
+      if (!Hls.isSupported()) return playMp4();
+      hls = new Hls({capLevelToPlayerSize:true});
+      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) playMp4(); });
+      hls.loadSource(film.hls);
+      hls.attachMedia(media);
+    }).catch(playMp4);
+    return () => {
+      flush();
+      cancelled = true;
+      media.removeEventListener('loadedmetadata', resume);
+      media.removeEventListener('error', onError);
+      media.removeEventListener('timeupdate', update);
+      media.removeEventListener('pause', flush);
+      media.removeEventListener('ended', flush);
+      window.removeEventListener('pagehide', flush);
+      hls?.destroy();
+      media.removeAttribute('src');
+      media.load();
+    };
+  }, [film, _id, retry]);
+  return <>
+    <video ref={ref} playsInline controls crossOrigin="anonymous" poster={content.poster_url} aria-label={content.title}>
+      {film.tracks.map(t => <track key={t.lang} kind="subtitles" srcLang={t.lang} src={t.src} label={t.label} />)}
+    </video>
+    {failed && <div className="player-error" role="alert">
+      <p>Playback stopped. Check your connection or open the original film.</p>
+      <button className="btn btn--primary" onClick={() => {setFailed(false); setRetry(n => n + 1);}}>Try again</button>
+    </div>}
+  </>;
+}
 
-const VideoPlayer = ({ streamUrl, onEnd }) => {
-  return (
-    <div className="video-player-container">
-      {/* Back button overlay — exits playback mode */}
-      <button className="video-player__back-btn" onClick={onEnd}>
-        <ArrowLeft style={{ width: 20, height: 20 }} />
-        Back to Browse
-      </button>
-
-      {/* Responsive player wrapper — fills the entire viewport */}
-      <div className="video-player__wrapper">
-        <ReactPlayer
-          url={streamUrl}
-          width="100%"
-          height="100%"
-          controls={true}
-          playing={true}
-          config={{
-            file: {
-              // forceHLS tells react-player to use hls.js for .m3u8 streams.
-              // We only set this to true if the URL actually ends in .m3u8
-              // so YouTube links can still play natively.
-              forceHLS: streamUrl?.includes('.m3u8') || false,
-              attributes: {
-                // Poster image while the stream is buffering
-                style: { backgroundColor: '#000' },
-              },
-            },
-          }}
-          onEnded={onEnd}
-          onError={(error) => {
-            console.error('VideoPlayer error:', error);
-          }}
-        />
-      </div>
+export default function VideoPlayer({content, onClose, progress, savePosition}) {
+  const {film, trailer, title} = content;
+  return <Overlay label={'Playing ' + title} className="video-player-container" onClose={onClose}>
+    <div className="player-bar">
+      <button onClick={onClose}><ArrowLeft size={20}/>Back</button>
+      <strong>{title}{!film && ' · Trailer'}</strong>
+      <a target="_blank" rel="noreferrer" href={film ? film.watch : 'https://www.youtube.com/watch?v=' + trailer}>
+        {film && !film.youtube ? 'Blender Studio' : 'YouTube'} <ExternalLink size={15} />
+      </a>
     </div>
-  );
-};
-
-export default VideoPlayer;
+    <div className="video-player__wrapper">
+      {film?.youtube ? <YouTubeFilm content={content} progress={progress} savePosition={savePosition}/> : film ? <Film content={content} progress={progress} savePosition={savePosition} /> :
+        <iframe title={title + ' trailer'} src={'https://www.youtube-nocookie.com/embed/' + trailer + '?autoplay=1&rel=0&playsinline=1'}
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
+    </div>
+  </Overlay>;
+}

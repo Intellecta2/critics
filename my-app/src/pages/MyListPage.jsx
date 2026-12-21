@@ -1,21 +1,8 @@
-/**
- * MyListPage.jsx — User's personal watchlist page
- *
- * Displays a grid of ContentCards for items the user has added
- * to their watchlist. Shows an empty state when the list is empty.
- *
- * Props:
- *   - onCardClick (function): Called when a card is clicked
- *   - watchlist (array): Array of content _id strings
- *   - allContent (array): All content from API (used to look up by _id)
- *   - userId (string): Current user's Firebase UID
- */
-
 import React from 'react';
 import { Bookmark } from 'lucide-react';
 import ContentCard from '../components/ContentCard';
 
-const MyListPage = ({ onCardClick, watchlist, allContent, userId, onToggleWatchlist, onPlayDirect }) => {
+const MyListPage = ({ onCardClick, watchlist, allContent, sync, setPage, onToggleWatchlist, onPlayDirect, history }) => {
   // Map watchlist IDs to full content objects
   const watchlistContent = watchlist
     .map((id) => allContent.find((c) => c._id === id))
@@ -24,15 +11,16 @@ const MyListPage = ({ onCardClick, watchlist, allContent, userId, onToggleWatchl
   return (
     <main className="page-container">
       <h1 className="page-title">My Watch List</h1>
-      <p className="page-subtitle">User ID: {userId || 'Loading...'}</p>
+      <p className="page-subtitle">{sync === 'guest' ? 'Saved on this device.' : sync === 'synced' ? 'Synced with your account.' : 'Waiting for sync.'}</p>
 
       {watchlistContent.length === 0 ? (
         <div className="empty-state">
           <Bookmark className="empty-state__icon" />
           <p className="empty-state__title">Your Watch List is empty.</p>
           <p className="empty-state__subtitle">
-            Add content from the Home page to track what you want to watch!
+            Save a title to watch later.
           </p>
+          <button className="guest-link" onClick={() => setPage('search')}>Browse titles</button>
         </div>
       ) : (
         <div className="content-grid">
@@ -40,6 +28,7 @@ const MyListPage = ({ onCardClick, watchlist, allContent, userId, onToggleWatchl
             <ContentCard
               key={item._id}
               content={item}
+              progress={history[item._id]}
               onClick={onCardClick}
               isAdded={true}
               onToggleWatchlist={onToggleWatchlist}

@@ -1,27 +1,11 @@
-/**
- * Header.jsx — Sticky navigation header
- *
- * Features:
- * - Logo with cyan brand color
- * - Desktop nav links (Home, My List, Search) with active state
- * - Mobile search icon button
- * - User avatar with profile link
- * - Glassmorphism background with blur
- *
- * Props:
- *   - page (string): Current active page name
- *   - setPage (function): Navigate to a page
- *   - userId (string): Current user's Firebase UID
- *   - onSignOut (function): Sign out the user
- */
-
 import React from 'react';
 import { Search } from 'lucide-react';
 
-const Header = ({ page, setPage, userId }) => {
+const Header = ({ page, setPage, name, signedIn }) => {
   const navItems = [
     { key: 'home', label: 'Home' },
-    { key: 'mylist', label: 'My List' },
+    { key: 'watch', label: 'Watch' },
+      { key: 'mylist', label: 'My List' },
     { key: 'search', label: 'Search' },
   ];
 
@@ -50,9 +34,9 @@ const Header = ({ page, setPage, userId }) => {
       </div>
 
       <div className="header__actions">
-        {/* User ID display (desktop only, via CSS) */}
+        {/* Account (desktop only, via CSS) */}
         <span className="header__user-id">
-          User: {userId}
+          {signedIn ? name : <button className="sign-link" onClick={() => setPage('login')}>Sign In</button>}
         </span>
 
         {/* Mobile search button (hidden on desktop via CSS) */}
@@ -66,10 +50,11 @@ const Header = ({ page, setPage, userId }) => {
 
         {/* User avatar / profile button */}
         <button
+          aria-label="My profile"
           onClick={() => setPage('profile')}
           className={`header__avatar ${page === 'profile' ? 'header__avatar--active' : ''}`}
         >
-          U
+          {name[0].toUpperCase()}
         </button>
       </div>
     </header>
